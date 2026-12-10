@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "CleanSpot",
+    "slug": "cleanspot",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "cleanspot",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "org.cleanspot.app",
+      "infoPlist": {
+        "NSCameraUsageDescription": "CleanSpot needs camera access to photograph waste hotspots and before/after cleanup evidence.",
+        "NSLocationWhenInUseUsageDescription": "CleanSpot uses GPS to tag waste hotspot locations and show nearby cleanups."
+      }
+    },
+    "android": {
+      "package": "org.cleanspot.app",
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "CAMERA"
+      ]
+    }
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "name": "cleanspot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "shared",
+    "backend",
+    "ai",
+    "integrations",
+    "localization"
+  ],
+  "scripts": {
+    "mobile": "npm run start --workspace=apps/mobile",
+    "web": "npm run dev --workspace=apps/web",
+    "admin": "npm run dev --workspace=apps/admin-dashboard",
+    "ngo": "npm run dev --workspace=apps/ngo-portal",
+    "authority": "npm run dev --workspace=apps/authority-portal",
+    "sponsor": "npm run dev --workspace=apps/sponsor-portal",
+    "backend:dev": "node --env-file=.env backend/api/server.ts",
+    "test": "node --test testing/unit-tests/*.test.ts testing/integration-tests/*.test.ts testing/ai-tests/*.test.ts testing/security-tests/*.test.ts",
+    "test:unit": "node --test testing/unit-tests/*.test.ts",
+    "test:integration": "node --test testing/integration-tests/*.test.ts",
+    "test:ai": "node --test testing/ai-tests/*.test.ts",
+    "test:security": "node --test testing/security-tests/*.test.ts",
+    "lint": "eslint .",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "eslint": "^9.0.0",
+    "prettier": "^3.0.0",
+    "typescript": "^5.7.0"
+  }
+}

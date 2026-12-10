@@ -1,0 +1,28 @@
+{
+  "buckets": [
+    {
+      "id": "report-images",
+      "public": false,
+      "fileSizeLimitBytes": 10485760,
+      "allowedMimeTypes": ["image/jpeg", "image/png", "image/webp"]
+    },
+    {
+      "id": "cleanup-evidence",
+      "public": false,
+      "fileSizeLimitBytes": 52428800,
+      "allowedMimeTypes": ["image/jpeg", "image/png", "image/webp", "video/mp4", "video/quicktime"]
+    },
+    {
+      "id": "avatars",
+      "public": true,
+      "fileSizeLimitBytes": 2097152,
+      "allowedMimeTypes": ["image/jpeg", "image/png", "image/webp"]
+    },
+    {
+      "id": "impact-reports",
+      "public": false,
+      "fileSizeLimitBytes": 20971520,
+      "allowedMimeTypes": ["application/pdf", "text/csv", "application/json"]
+    }
+  ]
+}

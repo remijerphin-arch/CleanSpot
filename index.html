@@ -1,0 +1,1896 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Vantline — Architectural Linear Lighting</title>
+  <style>
+    :root {
+      --bg: #05080e;
+      --ink: #eef3fa;
+      --ink-muted: rgba(226, 233, 244, 0.68);
+      --ink-quiet: rgba(226, 233, 244, 0.56);
+      --ring: rgba(232, 238, 248, 0.14);
+      --ring-strong: rgba(232, 238, 248, 0.26);
+      --panel-bg: rgba(9, 14, 23, 0.62);
+      --glacier: #61d1ff;
+      --amber: #ff8f42;
+      --daylight: #e6f0ff;
+      --focus-ring: #9ad9ff;
+      --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-display: "DIN Alternate", "DIN Next", Bahnschrift, "D-DIN", "Helvetica Neue", Arial, sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-ui);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .hero {
+      position: relative;
+      min-height: max(720px, 100svh);
+      width: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      isolation: isolate;
+    }
+
+    .hero-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+      touch-action: pan-y;
+    }
+
+    /* Fallback bar & wash ONLY used when WebGL is unavailable or fails */
+    .fallback-stage {
+      display: none;
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .hero.no-webgl .fallback-stage {
+      display: block;
+    }
+
+    .fallback-wash {
+      position: absolute;
+      left: 5%;
+      top: 4%;
+      width: 68%;
+      height: 70%;
+      background: radial-gradient(ellipse 65% 55% at 45% 22%, rgba(97, 209, 255, 0.24), rgba(97, 209, 255, 0.07) 48%, rgba(5, 8, 14, 0) 78%);
+      filter: blur(18px);
+    }
+
+    .fallback-bar {
+      position: absolute;
+      left: 7%;
+      top: 22%;
+      width: min(460px, 52vw);
+      height: 4px;
+      border-radius: 999px;
+      background: #f2fbff;
+      transform: rotate(-3.5deg);
+      box-shadow:
+        0 0 8px 1px rgba(180, 236, 255, 0.95),
+        0 0 26px 4px rgba(97, 209, 255, 0.55),
+        0 18px 80px 10px rgba(97, 209, 255, 0.22);
+    }
+
+    .hero.no-webgl .hero-title {
+      background: linear-gradient(180deg, #f3f7fc 0%, #8eb8d6 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      padding-bottom: 0.1em;
+    }
+
+    .hero.no-webgl .control-panel {
+      display: none;
+    }
+
+    /* Header */
+    .site-header {
+      position: relative;
+      z-index: 3;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 20px clamp(20px, 4vw, 48px);
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+      color: var(--ink);
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .brand:focus-visible,
+    .site-nav a:focus-visible,
+    .pill-btn:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 3px;
+    }
+
+    .brand-glyph {
+      width: 24px;
+      height: 18px;
+      flex: none;
+    }
+
+    .site-nav {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+    }
+
+    .site-nav a {
+      color: var(--ink-quiet);
+      text-decoration: none;
+      font-size: 13.5px;
+      letter-spacing: 0.01em;
+      transition: color 160ms ease;
+    }
+
+    .site-nav a:hover {
+      color: var(--ink);
+    }
+
+    .pill-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 500;
+      line-height: 1;
+      text-decoration: none;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, transform 180ms ease;
+    }
+
+    .pill-btn--ghost {
+      padding: 10px 18px;
+      background: rgba(255, 255, 255, 0.02);
+      color: var(--ink);
+      border: 1px solid var(--ring-strong);
+    }
+
+    .pill-btn--ghost:hover {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(232, 238, 248, 0.45);
+    }
+
+    .pill-btn--light {
+      padding: 13px 22px;
+      background: var(--ink);
+      color: #060910;
+      border: 1px solid transparent;
+      font-weight: 600;
+    }
+
+    .pill-btn--light:hover {
+      background: #ffffff;
+    }
+
+    .pill-btn--outline {
+      padding: 13px 22px;
+      background: rgba(6, 10, 18, 0.35);
+      color: var(--ink);
+      border: 1px solid var(--ring-strong);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .pill-btn--outline:hover {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(232, 238, 248, 0.46);
+    }
+
+    /* Main hero foreground */
+    .hero-body {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 32px;
+      padding: 96px clamp(20px, 4vw, 48px) clamp(30px, 4.8vh, 50px);
+      pointer-events: none;
+    }
+
+    .hero-copy {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      max-width: 100%;
+    }
+
+    .hero-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: clamp(64px, 11vw, 176px);
+      font-weight: 700;
+      line-height: 0.92;
+      letter-spacing: -0.01em;
+      max-width: 9ch;
+      color: transparent;
+      user-select: text;
+      pointer-events: auto;
+    }
+
+    .hero-title::selection {
+      background: rgba(97, 209, 255, 0.22);
+      color: transparent;
+    }
+
+    .hero-lead {
+      margin: 22px 0 26px;
+      max-width: 34em;
+      font-size: clamp(14.5px, 1.1vw, 16.5px);
+      line-height: 1.55;
+      color: var(--ink-muted);
+      pointer-events: auto;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      pointer-events: auto;
+    }
+
+    /* Glass control panel */
+    .control-panel {
+      width: 268px;
+      flex: none;
+      border-radius: 16px;
+      background: var(--panel-bg);
+      backdrop-filter: blur(18px) saturate(130%);
+      -webkit-backdrop-filter: blur(18px) saturate(130%);
+      box-shadow:
+        0 0 0 1px var(--ring),
+        0 20px 50px rgba(0, 0, 0, 0.5);
+      padding: 18px;
+      pointer-events: auto;
+    }
+
+    .control-form {
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+
+    .fixtures-fieldset {
+      border: 0;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .fixtures-legend {
+      padding: 0;
+      margin-bottom: 10px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--ink-quiet);
+    }
+
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      font-size: 13.5px;
+      color: var(--ink);
+    }
+
+    .switch-name {
+      font-weight: 500;
+    }
+
+    .switch-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .switch-color-label {
+      font-size: 12px;
+      color: var(--ink-quiet);
+    }
+
+    .switch-control {
+      position: relative;
+      display: inline-flex;
+      width: 36px;
+      height: 20px;
+      flex: none;
+    }
+
+    .switch-input {
+      position: absolute;
+      inset: 0;
+      margin: 0;
+      opacity: 0;
+      cursor: pointer;
+      z-index: 2;
+    }
+
+    .switch-track {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      box-shadow: inset 0 0 0 1px rgba(232, 238, 248, 0.16);
+      transition: background-color 160ms ease, box-shadow 160ms ease;
+    }
+
+    .switch-thumb {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: rgba(226, 233, 244, 0.42);
+      transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 160ms ease, box-shadow 160ms ease;
+    }
+
+    .switch-input:checked + .switch-track {
+      background: rgba(255, 255, 255, 0.14);
+      box-shadow: inset 0 0 0 1px rgba(232, 238, 248, 0.28);
+    }
+
+    .switch-input:checked + .switch-track .switch-thumb {
+      transform: translateX(16px);
+      background: var(--fx-color, #ffffff);
+      box-shadow:
+        0 0 10px var(--fx-color, #ffffff),
+        0 0 3px #ffffff;
+    }
+
+    .switch-input:focus-visible + .switch-track {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    .dimmer-row {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(232, 238, 248, 0.09);
+    }
+
+    .dimmer-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+    }
+
+    .dimmer-head label {
+      color: var(--ink-muted);
+      font-weight: 500;
+    }
+
+    .dimmer-head output {
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
+      font-size: 12.5px;
+    }
+
+    .dimmer-range {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(232, 238, 248, 0.18);
+      outline: none;
+      cursor: pointer;
+    }
+
+    .dimmer-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--ink);
+      border: 0;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+      cursor: pointer;
+    }
+
+    .dimmer-range::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--ink);
+      border: 0;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+      cursor: pointer;
+    }
+
+    .dimmer-range:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 4px;
+    }
+
+    .panel-hint {
+      margin: 0;
+      font-size: 11.5px;
+      line-height: 1.4;
+      color: var(--ink-quiet);
+    }
+
+    .panel-footer {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+    }
+
+    .reset-btn {
+      appearance: none;
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--ink);
+      border: 1px solid rgba(232, 238, 248, 0.16);
+      border-radius: 999px;
+      padding: 6px 13px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 150ms ease, border-color 150ms ease;
+    }
+
+    .reset-btn:hover {
+      background: rgba(255, 255, 255, 0.11);
+      border-color: rgba(232, 238, 248, 0.32);
+    }
+
+    .reset-btn:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    /* Entrance motion (copy, buttons, panel rise in with soft blur) */
+    @keyframes rise-in {
+      from {
+        opacity: 0;
+        transform: translateY(16px);
+        filter: blur(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+        filter: blur(0);
+      }
+    }
+
+    .anim-rise {
+      animation: rise-in 760ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .anim-rise--1 { animation-delay: 80ms; }
+    .anim-rise--2 { animation-delay: 180ms; }
+    .anim-rise--3 { animation-delay: 280ms; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .anim-rise {
+        animation: none;
+      }
+      .switch-track,
+      .switch-thumb,
+      .pill-btn,
+      .reset-btn {
+        transition: none;
+      }
+    }
+
+    /* Responsive (< 860px) */
+    @media (max-width: 859px) {
+      .site-nav {
+        display: none;
+      }
+
+      .hero-body {
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: flex-end;
+        gap: 24px;
+        padding-top: 196px;
+        padding-bottom: 52px;
+      }
+
+      .control-panel {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <section class="hero" id="hero-section" aria-label="Vantline linear lighting hero">
+    <canvas class="hero-canvas" id="hero-canvas" aria-hidden="true"></canvas>
+
+    <div class="fallback-stage" aria-hidden="true">
+      <div class="fallback-wash"></div>
+      <div class="fallback-bar"></div>
+    </div>
+
+    <header class="site-header">
+      <a class="brand" href="#top" aria-label="Vantline home">
+        <svg class="brand-glyph" viewBox="0 0 24 18" fill="none" aria-hidden="true">
+          <line x1="2" y1="3.5" x2="22" y2="3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          <path d="M4 6.5L1.5 16H22.5L20 6.5" stroke="currentColor" stroke-width="1" stroke-opacity="0.48" />
+        </svg>
+        <span>Vantline</span>
+      </a>
+
+      <nav class="site-nav" aria-label="Primary">
+        <a href="#fixtures">Fixtures</a>
+        <a href="#projects">Projects</a>
+        <a href="#specifiers">Specifiers</a>
+        <a href="#journal">Journal</a>
+      </nav>
+
+      <a class="pill-btn pill-btn--ghost" href="#showroom">Find a showroom</a>
+    </header>
+
+    <div class="hero-body" id="hero-body">
+      <div class="hero-copy">
+        <h1 class="hero-title" id="hero-title">Draw with light.</h1>
+        <p class="hero-lead anim-rise anim-rise--1">
+          Architectural linear luminaires engineered to graze plaster, carve crisp shadow, and wash quiet rooms in calibrated light.
+        </p>
+        <div class="hero-actions anim-rise anim-rise--2">
+          <button type="button" class="pill-btn pill-btn--light" id="btn-explore">Explore fixtures</button>
+          <button type="button" class="pill-btn pill-btn--outline" id="btn-ies">Download IES files</button>
+        </div>
+      </div>
+
+      <aside class="control-panel anim-rise anim-rise--3" id="control-panel" aria-label="Lighting controls">
+        <form class="control-form" id="lighting-form">
+          <fieldset class="fixtures-fieldset">
+            <legend class="fixtures-legend">Fixtures</legend>
+
+            <label class="switch-row" style="--fx-color: var(--glacier);">
+              <span class="switch-name">Wall washer</span>
+              <span class="switch-right">
+                <span class="switch-color-label">Glacier</span>
+                <span class="switch-control">
+                  <input class="switch-input" type="checkbox" id="fx-washer" data-fixture="0" checked />
+                  <span class="switch-track"><span class="switch-thumb"></span></span>
+                </span>
+              </span>
+            </label>
+
+            <label class="switch-row" style="--fx-color: var(--amber);">
+              <span class="switch-name">Grazer</span>
+              <span class="switch-right">
+                <span class="switch-color-label">Amber</span>
+                <span class="switch-control">
+                  <input class="switch-input" type="checkbox" id="fx-grazer" data-fixture="1" checked />
+                  <span class="switch-track"><span class="switch-thumb"></span></span>
+                </span>
+              </span>
+            </label>
+
+            <label class="switch-row" style="--fx-color: var(--daylight);">
+              <span class="switch-name">Uplight</span>
+              <span class="switch-right">
+                <span class="switch-color-label">Daylight</span>
+                <span class="switch-control">
+                  <input class="switch-input" type="checkbox" id="fx-uplight" data-fixture="2" />
+                  <span class="switch-track"><span class="switch-thumb"></span></span>
+                </span>
+              </span>
+            </label>
+          </fieldset>
+
+          <div class="dimmer-row">
+            <div class="dimmer-head">
+              <label for="dimmer-range">Dimmer</label>
+              <output id="dimmer-output" for="dimmer-range">100%</output>
+            </div>
+            <input class="dimmer-range" id="dimmer-range" type="range" min="5" max="100" value="100" />
+          </div>
+
+          <p class="panel-hint">Drag a bar to move it, or its end to turn it</p>
+
+          <div class="panel-footer">
+            <button type="button" class="reset-btn" id="reset-btn">Reset</button>
+          </div>
+        </form>
+      </aside>
+    </div>
+
+    <div class="sr-only" id="live-region" role="status" aria-live="polite" aria-atomic="true"></div>
+  </section>
+
+  <script>
+    (() => {
+      const section = document.getElementById('hero-section');
+      const canvas = document.getElementById('hero-canvas');
+      const headerEl = section.querySelector('.site-header');
+      const titleEl = document.getElementById('hero-title');
+      const panelEl = document.getElementById('control-panel');
+      const liveRegion = document.getElementById('live-region');
+
+      const switchInputs = [
+        document.getElementById('fx-washer'),
+        document.getElementById('fx-grazer'),
+        document.getElementById('fx-uplight')
+      ];
+      const dimmerInput = document.getElementById('dimmer-range');
+      const dimmerOutput = document.getElementById('dimmer-output');
+      const resetBtn = document.getElementById('reset-btn');
+      const exploreBtn = document.getElementById('btn-explore');
+      const iesBtn = document.getElementById('btn-ies');
+
+      const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+      let prefersReducedMotion = reducedMotionQuery.matches;
+
+      function announce(msg) {
+        liveRegion.textContent = '';
+        requestAnimationFrame(() => {
+          liveRegion.textContent = msg;
+        });
+      }
+
+      // Utility actions for hero buttons
+      exploreBtn.addEventListener('click', () => {
+        switchInputs[0].focus();
+        announce('Lighting controls focused.');
+      });
+
+      iesBtn.addEventListener('click', () => {
+        const ies = [
+          'IESNA:LM-63-2002',
+          '[MANUFAC] Vantline Architectural Lighting',
+          '[LUMCAT] VL-WW-1200-GLACIER',
+          '[LUMINAIRE] Linear Wall Washer 1200mm',
+          'TILT=NONE',
+          '1 3200 1.0 5 1 1 2 0.04 1.2 0.05',
+          '1.0 1.0 34.0',
+          '0 22.5 45 67.5 90',
+          '0',
+          '980 860 610 280 40'
+        ].join('\r\n');
+        const blob = new Blob([ies], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'vantline-linear-fixtures.ies';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        announce('IES photometric file downloaded.');
+      });
+
+      function activateFallback() {
+        section.classList.add('no-webgl');
+        if (canvas && canvas.parentNode) {
+          canvas.remove();
+        }
+      }
+
+      // WebGL 1 setup
+      const gl = canvas.getContext('webgl', {
+        alpha: false,
+        antialias: false,
+        depth: false,
+        stencil: false,
+        powerPreference: 'high-performance'
+      }) || canvas.getContext('experimental-webgl');
+
+      if (!gl) {
+        activateFallback();
+        return;
+      }
+
+      // Shader helpers
+      function compileShader(type, source) {
+        const shader = gl.createShader(type);
+        gl.shaderSource(shader, source);
+        gl.compileShader(shader);
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+          gl.deleteShader(shader);
+          return null;
+        }
+        return shader;
+      }
+
+      function createProgram(vsSource, fsSource) {
+        const vs = compileShader(gl.VERTEX_SHADER, vsSource);
+        const fs = compileShader(gl.FRAGMENT_SHADER, fsSource);
+        if (!vs || !fs) {
+          if (vs) gl.deleteShader(vs);
+          if (fs) gl.deleteShader(fs);
+          return null;
+        }
+        const prog = gl.createProgram();
+        gl.attachShader(prog, vs);
+        gl.attachShader(prog, fs);
+        gl.linkProgram(prog);
+        gl.deleteShader(vs);
+        gl.deleteShader(fs);
+        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+          gl.deleteProgram(prog);
+          return null;
+        }
+        return prog;
+      }
+
+      const QUAD_VS = `
+        attribute vec2 aPos;
+        varying vec2 vUv;
+        void main() {
+          vUv = aPos * 0.5 + 0.5;
+          gl_Position = vec4(aPos, 0.0, 1.0);
+        }
+      `;
+
+      const BLUR_FS = `
+        precision mediump float;
+        varying vec2 vUv;
+        uniform sampler2D uTex;
+        uniform vec2 uStep;
+        void main() {
+          float sum = texture2D(uTex, vUv).r * 0.227027;
+          sum += (texture2D(uTex, vUv + uStep * 1.0).r + texture2D(uTex, vUv - uStep * 1.0).r) * 0.194595;
+          sum += (texture2D(uTex, vUv + uStep * 2.0).r + texture2D(uTex, vUv - uStep * 2.0).r) * 0.121622;
+          sum += (texture2D(uTex, vUv + uStep * 3.0).r + texture2D(uTex, vUv - uStep * 3.0).r) * 0.054054;
+          sum += (texture2D(uTex, vUv + uStep * 4.0).r + texture2D(uTex, vUv - uStep * 4.0).r) * 0.016216;
+          gl_FragColor = vec4(sum, sum, sum, 1.0);
+        }
+      `;
+
+      const WALL_FS = `
+        precision highp float;
+        varying vec2 vUv;
+
+        uniform vec2 uSizeCss;
+        uniform vec2 uRenderRes;
+        uniform sampler2D uSharpMask;
+        uniform sampler2D uBlurMask;
+        uniform vec4 uGlyphBox;
+
+        uniform vec2 uBarA[3];
+        uniform vec2 uBarB[3];
+        uniform vec3 uBarF[3];
+        uniform float uBarD[3];
+        uniform vec3 uBarLightColor[3];
+        uniform vec3 uBarTubeColor[3];
+
+        float hash21(vec2 p) {
+          p = fract(p * vec2(123.34, 456.21));
+          p += dot(p, p + 45.32);
+          return fract(p.x * p.y);
+        }
+
+        float valueNoise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          float a = hash21(i);
+          float b = hash21(i + vec2(1.0, 0.0));
+          float c = hash21(i + vec2(0.0, 1.0));
+          float d = hash21(i + vec2(1.0, 1.0));
+          return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+        }
+
+        float plasterNoise(vec2 p) {
+          vec2 q = p * 0.055;
+          float n = 0.0;
+          n += valueNoise(q) * 0.55;
+          n += valueNoise(q * 2.13 + vec2(17.3, 9.1)) * 0.30;
+          n += valueNoise(q * 4.41 + vec2(5.7, 31.4)) * 0.15;
+          return n;
+        }
+
+        vec2 maskUv(vec2 p) {
+          return vec2(p.x / uSizeCss.x, 1.0 - p.y / uSizeCss.y);
+        }
+
+        vec3 calcBarLight(vec3 P, vec3 N, vec2 A, vec2 B, vec3 F, float D, vec3 color) {
+          if (dot(color, color) <= 1e-7) return vec3(0.0);
+          vec2 seg = B - A;
+          float len = length(seg);
+          float acc = 0.0;
+          for (int k = 0; k < 14; k++) {
+            float t = (float(k) + 0.5) / 14.0;
+            vec3 L = vec3(A + seg * t, D);
+            vec3 d = P - L;
+            float r2 = dot(d, d) + 60.0;
+            vec3 dir = d * inversesqrt(r2);
+            float aim = pow(max(dot(dir, F), 0.0), 1.5);
+            float inc = max(dot(N, -dir), 0.0);
+            acc += (aim * inc) / r2;
+          }
+          return color * (acc * len / 14.0);
+        }
+
+        float calcBarShadow(vec2 p, float pz, vec2 A, vec2 B, float D, float jitter) {
+          float dz = D - pz;
+          if (dz <= 0.1 || pz >= 11.99) return 1.0;
+          float projScale = (12.0 - pz) / dz;
+          vec2 seg = B - A;
+          float visibleSum = 0.0;
+          for (int k = 0; k < 8; k++) {
+            float t = (float(k) + fract(jitter + float(k) * 0.618034)) / 8.0;
+            vec2 Lxy = A + seg * t;
+            vec2 q = p + (Lxy - p) * projScale;
+            float hidden = 0.0;
+            for (int m = 1; m <= 8; m++) {
+              float s = float(m) / 8.0;
+              vec2 mp = mix(p, q, s);
+              if (mp.x >= uGlyphBox.x && mp.x <= uGlyphBox.z && mp.y >= uGlyphBox.y && mp.y <= uGlyphBox.w) {
+                float mask = texture2D(uSharpMask, maskUv(mp)).r;
+                hidden = max(hidden, smoothstep(0.36, 0.64, mask));
+              }
+            }
+            visibleSum += (1.0 - hidden);
+          }
+          return visibleSum / 8.0;
+        }
+
+        vec3 calcBarGlow(vec2 p, vec2 A, vec2 B, vec3 tubeColor) {
+          if (dot(tubeColor, tubeColor) <= 1e-7) return vec3(0.0);
+          vec2 pa = p - A;
+          vec2 ba = B - A;
+          float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-5), 0.0, 1.0);
+          float d = length(pa - ba * h);
+          float core = smoothstep(2.4, 0.7, d) * 7.0;
+          float tight = exp(-(d * d) / 240.0) * 0.55;
+          float wide = exp(-d / 90.0) * 0.045;
+          return tubeColor * (core + tight + wide);
+        }
+
+        vec3 aces(vec3 x) {
+          float a = 2.51;
+          float b = 0.03;
+          float c = 2.43;
+          float d = 0.59;
+          float e = 0.14;
+          return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+        }
+
+        void main() {
+          vec2 p = vec2(vUv.x * uSizeCss.x, (1.0 - vUv.y) * uSizeCss.y);
+          float jitter = hash21(gl_FragCoord.xy);
+
+          // Plaster albedo & normal
+          float pn = plasterNoise(p);
+          float pnx = plasterNoise(p + vec2(1.0, 0.0)) - plasterNoise(p - vec2(1.0, 0.0));
+          float pny = plasterNoise(p + vec2(0.0, 1.0)) - plasterNoise(p - vec2(0.0, 1.0));
+          vec3 wallAlbedo = vec3(0.055, 0.07, 0.095) * (1.0 + 0.12 * (pn * 2.0 - 1.0));
+          vec3 wallNormal = normalize(vec3(-pnx * 0.42, -pny * 0.42, 1.0));
+
+          bool inGlyphBox = (p.x >= uGlyphBox.x && p.x <= uGlyphBox.z && p.y >= uGlyphBox.y && p.y <= uGlyphBox.w);
+
+          float sharp = 0.0;
+          float faceCov = 0.0;
+          vec3 faceNormal = vec3(0.0, 0.0, 1.0);
+
+          float returnCov = 0.0;
+          float returnFrac = 0.0;
+          vec3 returnNormal = vec3(0.0, 0.0, 1.0);
+
+          if (inGlyphBox) {
+            vec2 uv = maskUv(p);
+            sharp = texture2D(uSharpMask, uv).r;
+            faceCov = smoothstep(0.28, 0.72, sharp);
+
+            if (faceCov > 0.001) {
+              float bx = texture2D(uBlurMask, maskUv(p + vec2(0.75, 0.0))).r - texture2D(uBlurMask, maskUv(p - vec2(0.75, 0.0))).r;
+              float by = texture2D(uBlurMask, maskUv(p + vec2(0.0, 0.75))).r - texture2D(uBlurMask, maskUv(p - vec2(0.0, 0.75))).r;
+              faceNormal = normalize(vec3(-bx * 3.2, -by * 3.2, 1.0));
+            }
+
+            if (faceCov < 0.999) {
+              for (int s = 1; s <= 7; s++) {
+                float f = float(s) / 7.0;
+                vec2 sp = p + vec2(1.5, 2.6) * f;
+                float sm = texture2D(uSharpMask, maskUv(sp)).r;
+                if (sm > 0.35) {
+                  returnCov = smoothstep(0.35, 0.68, sm);
+                  returnFrac = f;
+                  float sgx = texture2D(uSharpMask, maskUv(sp + vec2(0.75, 0.0))).r - texture2D(uSharpMask, maskUv(sp - vec2(0.75, 0.0))).r;
+                  float sgy = texture2D(uSharpMask, maskUv(sp + vec2(0.0, 0.75))).r - texture2D(uSharpMask, maskUv(sp - vec2(0.0, 0.75))).r;
+                  vec2 out2d = -vec2(sgx, sgy);
+                  float len2 = dot(out2d, out2d);
+                  vec2 n2 = len2 > 1e-6 ? out2d * inversesqrt(len2) : normalize(-vec2(1.5, 2.6));
+                  returnNormal = vec3(n2, 0.0);
+                  break;
+                }
+              }
+            }
+          }
+
+          vec3 wallIrr = vec3(0.0);
+          vec3 faceIrr = vec3(0.0);
+          vec3 retIrr = vec3(0.0);
+          vec3 glow = vec3(0.0);
+
+          float retZ = 12.0 * (1.0 - returnFrac);
+
+          for (int i = 0; i < 3; i++) {
+            vec2 A = uBarA[i];
+            vec2 B = uBarB[i];
+            vec3 F = uBarF[i];
+            float D = uBarD[i];
+            vec3 lightCol = uBarLightColor[i];
+            vec3 tubeCol = uBarTubeColor[i];
+
+            float shWall = 1.0;
+            if (inGlyphBox && faceCov < 0.999) {
+              shWall = calcBarShadow(p, 0.0, A, B, D, jitter);
+            }
+            wallIrr += calcBarLight(vec3(p, 0.0), wallNormal, A, B, F, D, lightCol) * shWall;
+
+            if (faceCov > 0.001) {
+              faceIrr += calcBarLight(vec3(p, 12.0), faceNormal, A, B, F, D, lightCol);
+            }
+
+            if (returnCov > 0.001 && faceCov < 0.999) {
+              float shRet = calcBarShadow(p, retZ, A, B, D, jitter);
+              retIrr += calcBarLight(vec3(p, retZ), returnNormal, A, B, F, D, lightCol) * shRet;
+            }
+
+            glow += calcBarGlow(p, A, B, tubeCol);
+          }
+
+          vec3 baseWallAmbient = vec3(0.0007, 0.0018, 0.0052);
+          vec3 wallHdr = baseWallAmbient + wallAlbedo * wallIrr;
+
+          vec3 letterAlbedo = vec3(0.86, 0.86, 0.84);
+          vec3 letterAmbient = letterAlbedo * vec3(0.0045, 0.006, 0.011);
+
+          vec3 retAlbedo = letterAlbedo * 0.62 * (1.0 - 0.45 * returnFrac);
+          vec3 retHdr = letterAmbient * 0.45 + retAlbedo * retIrr;
+
+          vec3 faceHdr = letterAmbient + letterAlbedo * faceIrr;
+
+          vec3 hdr = mix(wallHdr, retHdr, returnCov);
+          hdr = mix(hdr, faceHdr, faceCov);
+          hdr += glow;
+
+          vec3 col = aces(hdr * 1.15);
+          col = pow(col, vec3(1.0 / 2.2));
+          col += (jitter - 0.5) / 255.0;
+
+          gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+        }
+      `;
+
+      const BLIT_FS = `
+        precision mediump float;
+        varying vec2 vUv;
+        uniform sampler2D uWallTex;
+        void main() {
+          gl_FragColor = texture2D(uWallTex, vUv);
+        }
+      `;
+
+      const DUST_VS = `
+        precision highp float;
+        attribute vec2 aPos;
+        attribute vec4 aSeed;
+
+        uniform vec2 uSizeCss;
+        uniform float uTime;
+
+        uniform vec2 uBarA[3];
+        uniform vec2 uBarB[3];
+        uniform vec3 uBarF[3];
+        uniform float uBarD[3];
+        uniform vec3 uBarLightColor[3];
+
+        varying vec3 vColor;
+
+        void main() {
+          vec2 posNorm = fract(aPos + vec2(aSeed.y * uTime, -aSeed.x * uTime));
+          vec2 p = posNorm * uSizeCss;
+          float pz = 18.0 + 46.0 * fract(aSeed.w * 7.13);
+
+          vec3 col = vec3(0.0);
+          float twinkle = 0.65 + 0.35 * sin(uTime * (1.6 + fract(aSeed.w * 3.7) * 2.4) + aSeed.w * 6.28318);
+
+          for (int i = 0; i < 3; i++) {
+            vec2 A = uBarA[i];
+            vec2 B = uBarB[i];
+            vec3 F = uBarF[i];
+            float D = uBarD[i];
+            vec3 lightCol = uBarLightColor[i];
+
+            vec2 ba = B - A;
+            vec2 pa = p - A;
+            float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-5), 0.0, 1.0);
+            vec3 nearest = vec3(A + ba * h, D);
+
+            vec3 d = vec3(p, pz) - nearest;
+            float r2 = dot(d, d);
+            vec3 dir = d * inversesqrt(max(r2, 1.0));
+            float aim = pow(max(dot(dir, F), 0.0), 1.5);
+            float barLen = length(ba);
+            col += lightCol * (barLen * 0.035 / (r2 + 900.0)) * aim;
+          }
+
+          vColor = col * twinkle;
+          vec2 ndc = vec2(p.x / uSizeCss.x * 2.0 - 1.0, 1.0 - p.y / uSizeCss.y * 2.0);
+          gl_Position = vec4(ndc, 0.0, 1.0);
+          gl_PointSize = aSeed.z;
+        }
+      `;
+
+      const DUST_FS = `
+        precision mediump float;
+        varying vec3 vColor;
+        void main() {
+          float dist = length(gl_PointCoord - vec2(0.5)) * 2.0;
+          float a = smoothstep(1.0, 0.15, dist);
+          gl_FragColor = vec4(vColor * a, 1.0);
+        }
+      `;
+
+      const blurProg = createProgram(QUAD_VS, BLUR_FS);
+      const wallProg = createProgram(QUAD_VS, WALL_FS);
+      const blitProg = createProgram(QUAD_VS, BLIT_FS);
+      const dustProg = createProgram(DUST_VS, DUST_FS);
+
+      if (!blurProg || !wallProg || !blitProg || !dustProg) {
+        activateFallback();
+        return;
+      }
+
+      // Fullscreen quad buffer
+      const quadBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+
+      // Dust geometry (~320 particles)
+      const DUST_COUNT = 320;
+      const dustPosData = new Float32Array(DUST_COUNT * 2);
+      const dustSeedData = new Float32Array(DUST_COUNT * 4);
+      for (let i = 0; i < DUST_COUNT; i++) {
+        dustPosData[i * 2] = Math.random();
+        dustPosData[i * 2 + 1] = Math.random();
+        dustSeedData[i * 4] = 0.004 + Math.random() * 0.008; // upward drift
+        dustSeedData[i * 4 + 1] = (Math.random() - 0.5) * 0.006; // sideways drift
+        dustSeedData[i * 4 + 2] = 1.2 + Math.random() * 2.2; // 1.2 to 3.4 device px
+        dustSeedData[i * 4 + 3] = Math.random(); // phase
+      }
+      const dustPosBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, dustPosBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, dustPosData, gl.STATIC_DRAW);
+
+      const dustSeedBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, dustSeedBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, dustSeedData, gl.STATIC_DRAW);
+
+      // Helper to create RGBA8 textures & FBOs
+      function createTex(w, h) {
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        if (w > 0 && h > 0) {
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        }
+        return tex;
+      }
+
+      function createFbo(tex) {
+        const fbo = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+        return fbo;
+      }
+
+      const sharpTex = createTex(0, 0);
+      const blurTempTex = createTex(0, 0);
+      const blurTex = createTex(0, 0);
+      const wallTex = createTex(0, 0);
+
+      const blurTempFbo = createFbo(blurTempTex);
+      const blurFbo = createFbo(blurTex);
+      const wallFbo = createFbo(wallTex);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+      // Uniform locations
+      const blurLocs = {
+        aPos: gl.getAttribLocation(blurProg, 'aPos'),
+        uTex: gl.getUniformLocation(blurProg, 'uTex'),
+        uStep: gl.getUniformLocation(blurProg, 'uStep')
+      };
+
+      const wallLocs = {
+        aPos: gl.getAttribLocation(wallProg, 'aPos'),
+        uSizeCss: gl.getUniformLocation(wallProg, 'uSizeCss'),
+        uRenderRes: gl.getUniformLocation(wallProg, 'uRenderRes'),
+        uSharpMask: gl.getUniformLocation(wallProg, 'uSharpMask'),
+        uBlurMask: gl.getUniformLocation(wallProg, 'uBlurMask'),
+        uGlyphBox: gl.getUniformLocation(wallProg, 'uGlyphBox'),
+        uBarA: [0, 1, 2].map(i => gl.getUniformLocation(wallProg, `uBarA[${i}]`)),
+        uBarB: [0, 1, 2].map(i => gl.getUniformLocation(wallProg, `uBarB[${i}]`)),
+        uBarF: [0, 1, 2].map(i => gl.getUniformLocation(wallProg, `uBarF[${i}]`)),
+        uBarD: [0, 1, 2].map(i => gl.getUniformLocation(wallProg, `uBarD[${i}]`)),
+        uBarLightColor: [0, 1, 2].map(i => gl.getUniformLocation(wallProg, `uBarLightColor[${i}]`)),
+        uBarTubeColor: [0, 1, 2].map(i => gl.getUniformLocation(wallProg, `uBarTubeColor[${i}]`))
+      };
+
+      const blitLocs = {
+        aPos: gl.getAttribLocation(blitProg, 'aPos'),
+        uWallTex: gl.getUniformLocation(blitProg, 'uWallTex')
+      };
+
+      const dustLocs = {
+        aPos: gl.getAttribLocation(dustProg, 'aPos'),
+        aSeed: gl.getAttribLocation(dustProg, 'aSeed'),
+        uSizeCss: gl.getUniformLocation(dustProg, 'uSizeCss'),
+        uTime: gl.getUniformLocation(dustProg, 'uTime'),
+        uBarA: [0, 1, 2].map(i => gl.getUniformLocation(dustProg, `uBarA[${i}]`)),
+        uBarB: [0, 1, 2].map(i => gl.getUniformLocation(dustProg, `uBarB[${i}]`)),
+        uBarF: [0, 1, 2].map(i => gl.getUniformLocation(dustProg, `uBarF[${i}]`)),
+        uBarD: [0, 1, 2].map(i => gl.getUniformLocation(dustProg, `uBarD[${i}]`)),
+        uBarLightColor: [0, 1, 2].map(i => gl.getUniformLocation(dustProg, `uBarLightColor[${i}]`))
+      };
+
+      // Strike sequence table (seconds -> intensity)
+      const STRIKE_STEPS = [
+        [0.00, 0.00],
+        [0.05, 1.00],
+        [0.09, 0.00],
+        [0.20, 0.75],
+        [0.24, 0.04],
+        [0.40, 1.00],
+        [0.45, 0.30],
+        [0.58, 0.92],
+        [0.66, 0.70],
+        [0.80, 1.00]
+      ];
+      const STRIKE_DURATION = 0.80;
+      const FADE_OUT_DURATION = 0.14;
+
+      function sampleStrike(elapsedSec) {
+        if (elapsedSec <= 0) return 0;
+        if (elapsedSec >= STRIKE_DURATION) return 1;
+        let lvl = 0;
+        for (let i = 0; i < STRIKE_STEPS.length; i++) {
+          if (elapsedSec >= STRIKE_STEPS[i][0]) {
+            lvl = STRIKE_STEPS[i][1];
+          } else {
+            break;
+          }
+        }
+        return lvl;
+      }
+
+      // Fixture definitions
+      const fixtures = [
+        {
+          name: 'Wall washer',
+          color: [0.38, 0.82, 1.0],
+          power: 1050,
+          D: 64,
+          side: 1,
+          enabled: true,
+          userMoved: false,
+          ax: 0, ay: 0, bx: 0, by: 0,
+          level: prefersReducedMotion ? 1 : 0,
+          animMode: prefersReducedMotion ? 'idle' : 'strike',
+          animStartMs: performance.now() + 550,
+          animFromLevel: 0
+        },
+        {
+          name: 'Grazer',
+          color: [1.0, 0.56, 0.26],
+          power: 1480,
+          D: 62,
+          side: 1,
+          enabled: true,
+          userMoved: false,
+          ax: 0, ay: 0, bx: 0, by: 0,
+          level: prefersReducedMotion ? 1 : 0,
+          animMode: prefersReducedMotion ? 'idle' : 'strike',
+          animStartMs: performance.now() + 930,
+          animFromLevel: 0
+        },
+        {
+          name: 'Uplight',
+          color: [0.9, 0.94, 1.0],
+          power: 980,
+          D: 68,
+          side: -1,
+          enabled: false,
+          userMoved: false,
+          ax: 0, ay: 0, bx: 0, by: 0,
+          level: 0,
+          animMode: 'idle',
+          animStartMs: 0,
+          animFromLevel: 0
+        }
+      ];
+
+      let dimmer = 1.0;
+      let cssW = 1280;
+      let cssH = 800;
+      let renderW = 1280;
+      let renderH = 800;
+      let maskW = 1920;
+      let maskH = 1200;
+      let glyphBox = [0, 0, 0, 0];
+      let measuredTextBox = { minX: 48, minY: 360, maxX: 520, maxY: 640 };
+
+      let wallDirty = true;
+      let isInView = true;
+      let isDocVisible = document.visibilityState !== 'hidden';
+      let rafId = 0;
+      let disposed = false;
+
+      // Offscreen 2D canvas for headline mask
+      const maskCanvas = document.createElement('canvas');
+      const maskCtx = maskCanvas.getContext('2d');
+
+      function computeEmissionAxis(fx) {
+        const dx = fx.bx - fx.ax;
+        const dy = fx.by - fx.ay;
+        const len = Math.hypot(dx, dy) || 1;
+        const tx = dx / len;
+        const ty = dy / len;
+        // Normal in CSS coords (y-down). side = +1 points along (-ty, tx)
+        const nx = fx.side * (-ty);
+        const ny = fx.side * tx;
+        const tip = 0.62;
+        const c = Math.cos(tip);
+        const s = Math.sin(tip);
+        return [nx * c, ny * c, -s];
+      }
+
+      function rebuildGlyphMask() {
+        const secRect = section.getBoundingClientRect();
+        cssW = Math.max(1, secRect.width);
+        cssH = Math.max(1, secRect.height);
+
+        const maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 4096;
+        const rawScale = Math.min(2, Math.max(1.5, window.devicePixelRatio || 1.5));
+        const maskScale = Math.min(rawScale, maxTex / Math.max(cssW, cssH));
+        maskW = Math.max(1, Math.round(cssW * maskScale));
+        maskH = Math.max(1, Math.round(cssH * maskScale));
+
+        maskCanvas.width = maskW;
+        maskCanvas.height = maskH;
+
+        maskCtx.setTransform(1, 0, 0, 1, 0, 0);
+        maskCtx.fillStyle = '#000';
+        maskCtx.fillRect(0, 0, maskW, maskH);
+
+        maskCtx.setTransform(maskScale, 0, 0, maskScale, 0, 0);
+        const cs = getComputedStyle(titleEl);
+        maskCtx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+        maskCtx.textBaseline = 'alphabetic';
+        maskCtx.textAlign = 'left';
+        maskCtx.fillStyle = '#fff';
+
+        const fontSizePx = parseFloat(cs.fontSize) || 96;
+        const walker = document.createTreeWalker(titleEl, NodeFilter.SHOW_TEXT);
+        const range = document.createRange();
+
+        let minX = Infinity;
+        let minY = Infinity;
+        let maxX = -Infinity;
+        let maxY = -Infinity;
+
+        let node;
+        while ((node = walker.nextNode())) {
+          const text = node.nodeValue || '';
+          for (let i = 0; i < text.length; i++) {
+            const ch = text[i];
+            range.setStart(node, i);
+            range.setEnd(node, i + 1);
+            const r = range.getBoundingClientRect();
+            if (r.width === 0 && r.height === 0) continue;
+
+            const left = r.left - secRect.left;
+            const top = r.top - secRect.top;
+            const right = r.right - secRect.left;
+            const bottom = r.bottom - secRect.top;
+
+            if (!/\s/.test(ch)) {
+              const metrics = maskCtx.measureText(ch);
+              const ascent = typeof metrics.fontBoundingBoxAscent === 'number'
+                ? metrics.fontBoundingBoxAscent
+                : (typeof metrics.actualBoundingBoxAscent === 'number' ? metrics.actualBoundingBoxAscent : fontSizePx * 0.78);
+              maskCtx.fillText(ch, left, top + ascent);
+
+              if (left < minX) minX = left;
+              if (top < minY) minY = top;
+              if (right > maxX) maxX = right;
+              if (bottom > maxY) maxY = bottom;
+            }
+          }
+        }
+
+        if (!isFinite(minX)) {
+          const h1Rect = titleEl.getBoundingClientRect();
+          minX = h1Rect.left - secRect.left;
+          minY = h1Rect.top - secRect.top;
+          maxX = h1Rect.right - secRect.left;
+          maxY = h1Rect.bottom - secRect.top;
+        }
+
+        measuredTextBox = { minX, minY, maxX, maxY };
+        const pad = 0.28 * Math.max(cssW, cssH);
+        glyphBox = [minX - pad, minY - pad, maxX + pad, maxY + pad];
+
+        // Upload sharp mask with UNPACK_FLIP_Y_WEBGL
+        gl.bindTexture(gl.TEXTURE_2D, sharpTex);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, maskCanvas);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+
+        // Allocate blur FBO textures and run 2 separable 9-tap passes with 0.3 CSS px step
+        gl.bindTexture(gl.TEXTURE_2D, blurTempTex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, maskW, maskH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.bindTexture(gl.TEXTURE_2D, blurTex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, maskW, maskH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+
+        gl.useProgram(blurProg);
+        gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+        gl.enableVertexAttribArray(blurLocs.aPos);
+        gl.vertexAttribPointer(blurLocs.aPos, 2, gl.FLOAT, false, 0, 0);
+        gl.viewport(0, 0, maskW, maskH);
+
+        // Pass 1: horizontal
+        gl.bindFramebuffer(gl.FRAMEBUFFER, blurTempFbo);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, sharpTex);
+        gl.uniform1i(blurLocs.uTex, 0);
+        gl.uniform2f(blurLocs.uStep, 0.3 / cssW, 0.0);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+        // Pass 2: vertical
+        gl.bindFramebuffer(gl.FRAMEBUFFER, blurFbo);
+        gl.bindTexture(gl.TEXTURE_2D, blurTempTex);
+        gl.uniform2f(blurLocs.uStep, 0.0, 0.3 / cssH);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      }
+
+      function layoutFixtures(force) {
+        const secRect = section.getBoundingClientRect();
+        const headerBottom = headerEl.getBoundingClientRect().bottom - secRect.top;
+        const panelTop = panelEl.getBoundingClientRect().top - secRect.top;
+        const isPhone = window.innerWidth < 860;
+
+        // 0: Wall washer (glacier)
+        if (force || !fixtures[0].userMoved) {
+          fixtures[0].side = 1; // throws downward
+          if (isPhone) {
+            const wy = headerBottom + 42;
+            fixtures[0].ax = cssW * 0.07;
+            fixtures[0].ay = wy;
+            fixtures[0].bx = cssW * 0.93;
+            fixtures[0].by = wy + 12;
+          } else {
+            const desiredGap = Math.max(64, Math.min(140, cssH * 0.14));
+            const wy = Math.max(headerBottom + 30, measuredTextBox.minY - desiredGap);
+            fixtures[0].ax = cssW * 0.06;
+            fixtures[0].ay = wy;
+            fixtures[0].bx = cssW * 0.44;
+            fixtures[0].by = wy - cssH * 0.028;
+          }
+        }
+
+        // 1: Grazer (amber)
+        if (force || !fixtures[1].userMoved) {
+          fixtures[1].side = 1; // downward segment -> normal (-ty, tx) points left
+          if (isPhone) {
+            const gxTop = headerBottom + 86;
+            const gxBot = Math.min(gxTop + 150, Math.max(gxTop + 80, measuredTextBox.minY - 26));
+            fixtures[1].ax = cssW * 0.90;
+            fixtures[1].ay = gxTop;
+            fixtures[1].bx = cssW * 0.87;
+            fixtures[1].by = gxBot;
+          } else {
+            const gyTop = Math.max(headerBottom + 34, cssH * 0.14);
+            const gyBot = Math.min(cssH * 0.56, panelTop - 44);
+            fixtures[1].ax = cssW * 0.85;
+            fixtures[1].ay = gyTop;
+            fixtures[1].bx = cssW * 0.81;
+            fixtures[1].by = Math.max(gyTop + 120, gyBot);
+          }
+        }
+
+        // 2: Uplight (daylight)
+        if (force || !fixtures[2].userMoved) {
+          fixtures[2].side = -1; // left-to-right segment -> -(-ty, tx) points upward (-y)
+          if (isPhone) {
+            const uy = cssH - 18;
+            fixtures[2].ax = cssW * 0.14;
+            fixtures[2].ay = uy;
+            fixtures[2].bx = cssW * 0.86;
+            fixtures[2].by = uy - 4;
+          } else {
+            const actionsRect = document.querySelector('.hero-actions').getBoundingClientRect();
+            const panelRect = panelEl.getBoundingClientRect();
+            const gapLeft = Math.max(actionsRect.right - secRect.left + 28, cssW * 0.40);
+            const gapRight = Math.min(panelRect.left - secRect.left - 28, cssW * 0.74);
+            const uy = cssH - 18;
+            if (gapRight - gapLeft >= 160) {
+              fixtures[2].ax = gapLeft;
+              fixtures[2].bx = gapRight;
+            } else {
+              fixtures[2].ax = cssW * 0.36;
+              fixtures[2].bx = cssW * 0.62;
+            }
+            fixtures[2].ay = uy;
+            fixtures[2].by = uy - 5;
+          }
+        }
+
+        wallDirty = true;
+      }
+
+      function resizeAll() {
+        const secRect = section.getBoundingClientRect();
+        cssW = Math.max(1, secRect.width);
+        cssH = Math.max(1, secRect.height);
+
+        const maxDpr = Math.min(window.devicePixelRatio || 1, 2);
+        const budgetDpr = Math.sqrt(2400000 / (cssW * cssH));
+        const effDpr = Math.max(0.5, Math.min(maxDpr, budgetDpr));
+
+        renderW = Math.max(1, Math.round(cssW * effDpr));
+        renderH = Math.max(1, Math.round(cssH * effDpr));
+
+        canvas.width = renderW;
+        canvas.height = renderH;
+
+        gl.bindTexture(gl.TEXTURE_2D, wallTex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, renderW, renderH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+
+        rebuildGlyphMask();
+        layoutFixtures(false);
+        wallDirty = true;
+      }
+
+      function renderWallPass() {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, wallFbo);
+        gl.viewport(0, 0, renderW, renderH);
+        gl.disable(gl.BLEND);
+
+        gl.useProgram(wallProg);
+        gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+        gl.enableVertexAttribArray(wallLocs.aPos);
+        gl.vertexAttribPointer(wallLocs.aPos, 2, gl.FLOAT, false, 0, 0);
+
+        gl.uniform2f(wallLocs.uSizeCss, cssW, cssH);
+        gl.uniform2f(wallLocs.uRenderRes, renderW, renderH);
+        gl.uniform4f(wallLocs.uGlyphBox, glyphBox[0], glyphBox[1], glyphBox[2], glyphBox[3]);
+
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, sharpTex);
+        gl.uniform1i(wallLocs.uSharpMask, 0);
+
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, blurTex);
+        gl.uniform1i(wallLocs.uBlurMask, 1);
+
+        for (let i = 0; i < 3; i++) {
+          const fx = fixtures[i];
+          const F = computeEmissionAxis(fx);
+          const intensity = fx.level * dimmer;
+          const lc = fx.power * intensity;
+          gl.uniform2f(wallLocs.uBarA[i], fx.ax, fx.ay);
+          gl.uniform2f(wallLocs.uBarB[i], fx.bx, fx.by);
+          gl.uniform3f(wallLocs.uBarF[i], F[0], F[1], F[2]);
+          gl.uniform1f(wallLocs.uBarD[i], fx.D);
+          gl.uniform3f(wallLocs.uBarLightColor[i], fx.color[0] * lc, fx.color[1] * lc, fx.color[2] * lc);
+          gl.uniform3f(wallLocs.uBarTubeColor[i], fx.color[0] * intensity, fx.color[1] * intensity, fx.color[2] * intensity);
+        }
+
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        wallDirty = false;
+      }
+
+      function drawFrame(nowMs) {
+        if (wallDirty) {
+          renderWallPass();
+        }
+
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.viewport(0, 0, renderW, renderH);
+
+        // Blit cached wall
+        gl.disable(gl.BLEND);
+        gl.useProgram(blitProg);
+        gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+        gl.enableVertexAttribArray(blitLocs.aPos);
+        gl.vertexAttribPointer(blitLocs.aPos, 2, gl.FLOAT, false, 0, 0);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, wallTex);
+        gl.uniform1i(blitLocs.uWallTex, 0);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+        // Draw additive dust (omitted with prefers-reduced-motion)
+        if (!prefersReducedMotion) {
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.ONE, gl.ONE);
+          gl.useProgram(dustProg);
+
+          gl.bindBuffer(gl.ARRAY_BUFFER, dustPosBuf);
+          gl.enableVertexAttribArray(dustLocs.aPos);
+          gl.vertexAttribPointer(dustLocs.aPos, 2, gl.FLOAT, false, 0, 0);
+
+          gl.bindBuffer(gl.ARRAY_BUFFER, dustSeedBuf);
+          gl.enableVertexAttribArray(dustLocs.aSeed);
+          gl.vertexAttribPointer(dustLocs.aSeed, 4, gl.FLOAT, false, 0, 0);
+
+          gl.uniform2f(dustLocs.uSizeCss, cssW, cssH);
+          gl.uniform1f(dustLocs.uTime, nowMs * 0.001);
+
+          for (let i = 0; i < 3; i++) {
+            const fx = fixtures[i];
+            const F = computeEmissionAxis(fx);
+            const lc = fx.power * fx.level * dimmer;
+            gl.uniform2f(dustLocs.uBarA[i], fx.ax, fx.ay);
+            gl.uniform2f(dustLocs.uBarB[i], fx.bx, fx.by);
+            gl.uniform3f(dustLocs.uBarF[i], F[0], F[1], F[2]);
+            gl.uniform1f(dustLocs.uBarD[i], fx.D);
+            gl.uniform3f(dustLocs.uBarLightColor[i], fx.color[0] * lc, fx.color[1] * lc, fx.color[2] * lc);
+          }
+
+          gl.drawArrays(gl.POINTS, 0, DUST_COUNT);
+          gl.disable(gl.BLEND);
+        }
+      }
+
+      function updateAnimations(nowMs) {
+        let changed = false;
+        for (let i = 0; i < 3; i++) {
+          const fx = fixtures[i];
+          if (fx.animMode === 'strike') {
+            const elapsed = (nowMs - fx.animStartMs) * 0.001;
+            const nextLevel = sampleStrike(elapsed);
+            if (nextLevel !== fx.level) {
+              fx.level = nextLevel;
+              changed = true;
+            }
+            if (elapsed >= STRIKE_DURATION) {
+              fx.level = 1;
+              fx.animMode = 'idle';
+              changed = true;
+            }
+          } else if (fx.animMode === 'fadeout') {
+            const elapsed = (nowMs - fx.animStartMs) * 0.001;
+            const t = Math.min(1, Math.max(0, elapsed / FADE_OUT_DURATION));
+            const nextLevel = fx.animFromLevel * (1 - t);
+            if (nextLevel !== fx.level) {
+              fx.level = nextLevel;
+              changed = true;
+            }
+            if (t >= 1) {
+              fx.level = 0;
+              fx.animMode = 'idle';
+              changed = true;
+            }
+          }
+        }
+        if (changed) {
+          wallDirty = true;
+        }
+      }
+
+      function tick(nowMs) {
+        rafId = 0;
+        if (disposed || !isInView || !isDocVisible) return;
+        updateAnimations(nowMs);
+        drawFrame(nowMs);
+        if (!prefersReducedMotion) {
+          rafId = requestAnimationFrame(tick);
+        }
+      }
+
+      function scheduleFrame() {
+        if (disposed || !isInView || !isDocVisible) return;
+        if (prefersReducedMotion) {
+          if (!rafId) {
+            rafId = requestAnimationFrame((nowMs) => {
+              rafId = 0;
+              if (!disposed) drawFrame(nowMs);
+            });
+          }
+        } else if (!rafId) {
+          rafId = requestAnimationFrame(tick);
+        }
+      }
+
+      // Controls wiring
+      switchInputs.forEach((input, idx) => {
+        input.addEventListener('change', () => {
+          const fx = fixtures[idx];
+          fx.enabled = input.checked;
+          if (prefersReducedMotion) {
+            fx.level = fx.enabled ? 1 : 0;
+            fx.animMode = 'idle';
+          } else if (fx.enabled) {
+            fx.animMode = 'strike';
+            fx.animStartMs = performance.now();
+            fx.level = 0;
+          } else {
+            fx.animMode = 'fadeout';
+            fx.animStartMs = performance.now();
+            fx.animFromLevel = fx.level;
+          }
+          wallDirty = true;
+          scheduleFrame();
+          announce(`${fx.name} ${fx.enabled ? 'on' : 'off'}.`);
+        });
+      });
+
+      dimmerInput.addEventListener('input', () => {
+        const val = Number(dimmerInput.value);
+        dimmer = val / 100;
+        dimmerOutput.textContent = `${val}%`;
+        wallDirty = true;
+        scheduleFrame();
+      });
+
+      resetBtn.addEventListener('click', () => {
+        fixtures.forEach((fx) => {
+          fx.userMoved = false;
+        });
+        layoutFixtures(true);
+        wallDirty = true;
+        scheduleFrame();
+        announce('Fixtures back in place.');
+      });
+
+      // Pointer dragging for lit bars
+      function hitTestBar(px, py) {
+        let bestIdx = -1;
+        let bestDist = 18;
+        let bestMode = 'move';
+        for (let i = 0; i < 3; i++) {
+          const fx = fixtures[i];
+          if (!fx.enabled || fx.level <= 0.02) continue;
+          const dx = fx.bx - fx.ax;
+          const dy = fx.by - fx.ay;
+          const len2 = dx * dx + dy * dy;
+          if (len2 < 1) continue;
+          const t = Math.max(0, Math.min(1, ((px - fx.ax) * dx + (py - fx.ay) * dy) / len2));
+          const cx = fx.ax + dx * t;
+          const cy = fx.ay + dy * t;
+          const dist = Math.hypot(px - cx, py - cy);
+          if (dist <= bestDist) {
+            bestDist = dist;
+            bestIdx = i;
+            bestMode = (t <= 0.08 || t >= 0.92) ? 'rotate' : 'move';
+          }
+        }
+        return bestIdx >= 0 ? { idx: bestIdx, mode: bestMode } : null;
+      }
+
+      let dragState = null;
+
+      function getCanvasPoint(e) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: e.clientX - rect.left,
+          y: e.clientY - rect.top
+        };
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        const pt = getCanvasPoint(e);
+        const hit = hitTestBar(pt.x, pt.y);
+        if (!hit) return;
+
+        const fx = fixtures[hit.idx];
+        fx.userMoved = true;
+        const cx = (fx.ax + fx.bx) * 0.5;
+        const cy = (fx.ay + fx.by) * 0.5;
+        const halfLen = Math.hypot(fx.bx - fx.ax, fx.by - fx.ay) * 0.5;
+
+        dragState = {
+          pointerId: e.pointerId,
+          idx: hit.idx,
+          mode: hit.mode,
+          startX: pt.x,
+          startY: pt.y,
+          origAx: fx.ax,
+          origAy: fx.ay,
+          origBx: fx.bx,
+          origBy: fx.by,
+          cx,
+          cy,
+          halfLen,
+          startAngle: Math.atan2(pt.y - cy, pt.x - cx),
+          origBarAngle: Math.atan2(fx.by - fx.ay, fx.bx - fx.ax)
+        };
+
+        canvas.style.cursor = 'grabbing';
+        try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        const pt = getCanvasPoint(e);
+        if (dragState && e.pointerId === dragState.pointerId) {
+          const fx = fixtures[dragState.idx];
+          if (dragState.mode === 'move') {
+            const dx = pt.x - dragState.startX;
+            const dy = pt.y - dragState.startY;
+            fx.ax = dragState.origAx + dx;
+            fx.ay = dragState.origAy + dy;
+            fx.bx = dragState.origBx + dx;
+            fx.by = dragState.origBy + dy;
+          } else {
+            const curAngle = Math.atan2(pt.y - dragState.cy, pt.x - dragState.cx);
+            const nextBarAngle = dragState.origBarAngle + (curAngle - dragState.startAngle);
+            const vx = Math.cos(nextBarAngle) * dragState.halfLen;
+            const vy = Math.sin(nextBarAngle) * dragState.halfLen;
+            fx.ax = dragState.cx - vx;
+            fx.ay = dragState.cy - vy;
+            fx.bx = dragState.cx + vx;
+            fx.by = dragState.cy + vy;
+          }
+          wallDirty = true;
+          scheduleFrame();
+          return;
+        }
+
+        const hit = hitTestBar(pt.x, pt.y);
+        canvas.style.cursor = hit ? 'grab' : 'default';
+      });
+
+      function endDrag(e) {
+        if (!dragState || e.pointerId !== dragState.pointerId) return;
+        try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+        dragState = null;
+        const pt = getCanvasPoint(e);
+        const hit = hitTestBar(pt.x, pt.y);
+        canvas.style.cursor = hit ? 'grab' : 'default';
+      }
+
+      canvas.addEventListener('pointerup', endDrag);
+      canvas.addEventListener('pointercancel', endDrag);
+
+      // Resize, font readiness, visibility, intersection, reduced motion
+      const ro = new ResizeObserver(() => {
+        resizeAll();
+        scheduleFrame();
+      });
+      ro.observe(section);
+
+      const io = new IntersectionObserver((entries) => {
+        isInView = entries[0]?.isIntersecting ?? true;
+        if (isInView) {
+          scheduleFrame();
+        } else if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      }, { threshold: 0.01 });
+      io.observe(section);
+
+      function onVisChange() {
+        isDocVisible = document.visibilityState !== 'hidden';
+        if (isDocVisible) {
+          scheduleFrame();
+        } else if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      }
+      document.addEventListener('visibilitychange', onVisChange);
+
+      function onMotionChange(ev) {
+        prefersReducedMotion = ev.matches;
+        if (prefersReducedMotion) {
+          fixtures.forEach((fx) => {
+            fx.animMode = 'idle';
+            fx.level = fx.enabled ? 1 : 0;
+          });
+          wallDirty = true;
+          if (rafId) {
+            cancelAnimationFrame(rafId);
+            rafId = 0;
+          }
+          scheduleFrame();
+        } else {
+          scheduleFrame();
+        }
+      }
+      if (reducedMotionQuery.addEventListener) {
+        reducedMotionQuery.addEventListener('change', onMotionChange);
+      }
+
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => {
+          if (disposed) return;
+          rebuildGlyphMask();
+          layoutFixtures(false);
+          wallDirty = true;
+          scheduleFrame();
+        });
+      }
+
+      function cleanup() {
+        if (disposed) return;
+        disposed = true;
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        ro.disconnect();
+        io.disconnect();
+        document.removeEventListener('visibilitychange', onVisChange);
+        if (reducedMotionQuery.removeEventListener) {
+          reducedMotionQuery.removeEventListener('change', onMotionChange);
+        }
+      }
+
+      window.addEventListener('pagehide', cleanup);
+      window.__vantlineCleanup = cleanup;
+
+      resizeAll();
+      scheduleFrame();
+    })();
+  </script>
+</body>
+</html>

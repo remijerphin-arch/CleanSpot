@@ -1,0 +1,25 @@
+{
+  "app": {
+    "name": "CleanSpot",
+    "tagline": "Reward verified environmental improvement, not raw complaints"
+  },
+  "nav": {
+    "map": "Hotspot Map",
+    "report": "Report Waste",
+    "cleanups": "Cleanup Tasks",
+    "rewards": "Eco Wallet",
+    "community": "Community"
+  },
+  "actions": {
+    "submitReport": "Submit Report",
+    "claimTask": "Claim Cleanup Task",
+    "uploadBeforeAfter": "Upload Before & After Evidence",
+    "redeemRewards": "Redeem Rewards"
+  },
+  "safety": {
+    "hazardousWarning": "Hazardous waste detected. Do not touch or approach closely; report escalated to licensed authorities."
+  },
+  "aiCamera": {
+    "comingSoon": "AI Camera — Coming Soon"
+  }
+}
