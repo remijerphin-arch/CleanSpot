@@ -5,7 +5,8 @@ import type { ApiResponse } from '../types/api.ts';
 import type { BadgeProgress, Profile, ReportSeverity } from '../types/domain.ts';
 
 export const DEFAULT_API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:4000';
+  process.env.NEXT_PUBLIC_API_BASE_URL ||
+  (typeof window === 'undefined' ? 'http://localhost:4000' : '/api');
 
 export const STATUS_BADGE_MAP: Record<
   ReportStatus,

@@ -15,7 +15,7 @@ import {
 } from '../services/auth-service.ts';
 import { createCleanSpotHandler } from './router.ts';
 
-const port = Number(process.env.API_PORT ?? 4000);
+const port = Number(process.env.PORT ?? process.env.API_PORT ?? 4000);
 const isProduction = process.env.APP_ENV === 'production';
 const repositoryDriver = process.env.CLEANSPOT_REPOSITORY_DRIVER ?? (isProduction ? 'supabase' : 'memory');
 const pubCfg = getPublicSupabaseConfig();

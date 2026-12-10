@@ -36,13 +36,13 @@ export function OperationsTab({
 
         <div className="cs-grid-4">
           {[
-            { name: 'Admin Command', port: 3000, desc: 'Dedicated login (team service) · Verification queue, catalog & audit logs', isAdmin: true },
-            { name: 'NGO Portal', port: 3001, desc: 'Safe volunteer cleanup claims & scheduled drives', isAdmin: false },
-            { name: 'Authority Portal', port: 3002, desc: 'Hazardous bio-medical & municipal escalation dispatch', isAdmin: false },
-            { name: 'Sponsor Portal', port: 3003, desc: 'Read-only CSR environmental impact & CSV exports', isAdmin: false },
+            { name: 'Admin Command', path: '/admin', desc: 'Dedicated login (team service) · Verification queue, catalog & audit logs', isAdmin: true },
+            { name: 'NGO Portal', path: '/ngo', desc: 'Safe volunteer cleanup claims & scheduled drives', isAdmin: false },
+            { name: 'Authority Portal', path: '/authority', desc: 'Hazardous bio-medical & municipal escalation dispatch', isAdmin: false },
+            { name: 'Sponsor Portal', path: '/sponsor', desc: 'Read-only CSR environmental impact & CSV exports', isAdmin: false },
           ].map((p) => (
             <div
-              key={p.port}
+              key={p.path}
               style={{
                 background: '#272727',
                 border: '1px solid rgba(183,198,194,0.2)',
@@ -56,8 +56,8 @@ export function OperationsTab({
               <div className="cs-display" style={{ fontSize: '1.3rem', color: '#ffe17c' }}>{p.name}</div>
               <div style={{ fontSize: '0.82rem', color: '#b7c6c2', flex: 1 }}>{p.desc}</div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <a href={`http://localhost:${p.port}`} target="_blank" rel="noreferrer" className="cs-btn cs-btn-accent cs-btn-sm">
-                  Open :{p.port}
+                <a href={p.path} target="_blank" rel="noreferrer" className="cs-btn cs-btn-accent cs-btn-sm">
+                  Open Portal
                 </a>
                 {p.isAdmin ? (
                   <button type="button" className="cs-btn cs-btn-outline cs-btn-sm" onClick={onOpenAdminLogin}>

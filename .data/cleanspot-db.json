@@ -1,0 +1,68 @@
+{
+  "profiles": [
+    {
+      "id": "admin-team-service",
+      "email": "remijerphin@gmail.com",
+      "username": "team service",
+      "fullName": "Team Service",
+      "displayName": "Team Service (Admin)",
+      "avatarUrl": null,
+      "phone": null,
+      "dateOfBirth": null,
+      "address": "CleanSpot Operations Command",
+      "onboardingComplete": true,
+      "preferredLocale": "en",
+      "homeLatitude": null,
+      "homeLongitude": null,
+      "primaryRole": "admin",
+      "roles": [
+        "admin",
+        "moderator"
+      ],
+      "isVerified": true,
+      "isSuspended": false,
+      "pointsBalance": 0,
+      "verifiedCleanupsCount": 0,
+      "createdAt": "2026-12-10T19:37:16.262Z",
+      "updatedAt": "2026-12-10T19:37:16.262Z"
+    }
+  ],
+  "credentials": [
+    {
+      "userId": "admin-team-service",
+      "email": "remijerphin@gmail.com",
+      "username": "team service",
+      "salt": "4dff505cec29285580b8b91528532fe4",
+      "passwordHash": "b391ea2dc1318145fc31bc9c1bfc9aeb1a178f1da2a70a314f64a3e12d94e334d3017be1f4dccedfda34bc70fc5bffccb0e19c801ae47b1b6505770fcf4fc31d",
+      "updatedAt": "2026-12-10T19:37:16.262Z"
+    }
+  ],
+  "otpChallenges": [
+    {
+      "id": "be5c5d55-3d8d-4275-a580-24c57dea4883",
+      "email": "r.jerphin@gmail.com",
+      "purpose": "user_login",
+      "otpHash": "744e3b2c8ee227e06f9e546cbb1c0a9dab9c8f5e50d792a226fb10381e88ef56",
+      "expiresAt": "2026-12-10T20:23:46.618Z",
+      "attempts": 0,
+      "createdAt": "2026-12-10T20:13:46.618Z"
+    }
+  ],
+  "reports": [],
+  "reportImages": [],
+  "reportAiResults": [],
+  "statusHistory": [],
+  "hotspots": [],
+  "cleanupTasks": [],
+  "cleanupEvidence": [],
+  "verifications": [],
+  "ledgerEntries": [],
+  "rewardCatalog": [],
+  "rewardTransactions": [],
+  "events": [],
+  "adoptedLocations": [],
+  "communityPosts": [],
+  "sponsorshipCampaigns": [],
+  "notifications": [],
+  "auditLogs": []
+}

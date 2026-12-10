@@ -19,6 +19,7 @@ function readRootPublicEnv() {
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  basePath: '/authority',
   env: readRootPublicEnv(),
   eslint: {
     ignoreDuringBuilds: true,
